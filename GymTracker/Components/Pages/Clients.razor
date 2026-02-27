@@ -1,0 +1,373 @@
+﻿@page "/clients"
+@rendermode InteractiveServer
+@using System.Linq
+@using GymTracker.Models
+@using GymTracker.Services
+@inject ClientService ClientService
+@inject PlanService PlanService
+@inject IJSRuntime JS
+
+<PageTitle>Clientes</PageTitle>
+
+<div class="page">
+
+	<div class="hero">
+		<div class="headerRow">
+			<div class="title">
+				<h1>Clientes</h1>
+				<div class="subtitle">Acá poner descripción</div>
+			</div>
+		</div>
+
+		@if (_clientes is not null)
+		{
+			<div class="kpis">
+				<div class="kpi">
+					<div class="label">Total</div>
+					<div class="value">@_clientes.Count</div>
+				</div>
+				<div class="kpi">
+					<div class="label">Activos</div>
+					<div class="value">@_clientes.Count(x => x.IsActive)</div>
+				</div>
+				<div class="kpi">
+					<div class="label">Inactivos</div>
+					<div class="value">@_clientes.Count(x => !x.IsActive)</div>
+				</div>
+			</div>
+		}
+
+		<div class="filters">
+			<div class="search">
+				<span style="opacity:.55; font-weight:900;">⌕</span>
+				<input placeholder="Buscar por nombre o correo..."
+					   @bind="_search" @bind:event="oninput" />
+			</div>
+
+			<div class="segment">
+				<button class="segBtn @(_estadoFiltro=="todos" ? "active" : "")"
+						@onclick='() => SetEstado("todos")'>
+					Todos
+				</button>
+				<button class="segBtn @(_estadoFiltro=="activos" ? "active" : "")" @onclick='() => SetEstado("activos")'>Activos</button>
+				<button class="segBtn @(_estadoFiltro=="inactivos" ? "active" : "")" @onclick='() => SetEstado("inactivos")'>Inactivos</button>
+			</div>
+		</div>
+
+		@if (!string.IsNullOrWhiteSpace(_toastMessage))
+		{
+			<div class="toast @_toastUiClass">@_toastMessage</div>
+		}
+	</div>
+
+	@if (_clientes is null)
+	{
+		<div class="toast warn">Cargando...</div>
+	}
+	else if (_clientes.Count == 0)
+	{
+		<div class="toast warn">No hay clientes.</div>
+	}
+	else
+	{
+		<div class="list">
+			@foreach (var c in _clientes)
+			{
+				<div class="cardX">
+					<div class="strip"></div>
+
+					<div class="name">@c.FullName</div>
+					<div class="email">@c.Email</div>
+
+					<div class="meta">
+						<span class="pill">Plan: @(c.Plan?.Name ?? "-")</span>
+						@if (c.IsActive)
+						{
+							<span class="pill status on">Activo</span>
+						}
+						else
+						{
+							<span class="pill status off">Inactivo</span>
+						}
+					</div>
+
+					<div class="actions">
+						<button class="btnX" disabled="@_isBusy" @onclick="() => OpenEdit(c.Id)">Editar</button>
+
+						<button class="btnX btnGood" disabled="@_isBusy" @onclick="() => ToggleActiveAsync(c.Id)">
+							@(c.IsActive ? "Desactivar" : "Activar")
+						</button>
+
+						<button class="btnX btnDanger" disabled="@_isBusy" @onclick="() => ConfirmDeleteAsync(c.Id, c.FullName)">
+							Eliminar
+						</button>
+					</div>
+				</div>
+			}
+		</div>
+	}
+
+</div>
+
+<!-- FAB -->
+<button class="fab" title="Nuevo cliente" disabled="@_isBusy" @onclick="OpenNew">+</button>
+
+<!-- Drawer -->
+@if (_modalOpen)
+{
+	<div class="backdrop" @onclick="CloseModal"></div>
+
+	<div class="drawer">
+		<div class="drawerHeader">
+			<div class="drawerTitle">@(_editingId is null ? "Nuevo cliente" : "Editar cliente")</div>
+			<button class="closeX" @onclick="CloseModal">✕</button>
+		</div>
+
+		<EditForm Model="form" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+			<ValidationSummary />
+
+			<div class="formGrid">
+				<div class="field" style="grid-column: 1 / -1;">
+					<label>Nombre completo</label>
+					<InputText @bind-Value="form.FullName" />
+					<ValidationMessage For="@(() => form.FullName)" />
+				</div>
+
+				<div class="field" style="grid-column: 1 / -1;">
+					<label>Correo</label>
+					<InputText @bind-Value="form.Email" />
+					<ValidationMessage For="@(() => form.Email)" />
+				</div>
+
+				<div class="field">
+					<label>Plan</label>
+					<InputSelect @bind-Value="form.PlanId">
+						<option value="">(Sin plan)</option>
+						@foreach (var p in _plans)
+						{
+							<option value="@p.Id">@p.Name</option>
+						}
+					</InputSelect>
+				</div>
+
+				<div class="field">
+					<label>Activo</label>
+					<select @bind="form.IsActive">
+						<option value="true">Sí</option>
+						<option value="false">No</option>
+					</select>
+				</div>
+			</div>
+
+			<div class="footerBtns">
+				<button class="btnX btnGood" type="submit" disabled="@_isBusy">
+					@(_editingId is null ? "Agregar" : "Guardar")
+				</button>
+				<button class="btnX" type="button" disabled="@_isBusy" @onclick="ResetForm">Limpiar</button>
+				<button class="btnX" type="button" disabled="@_isBusy" @onclick="CloseModal">Cerrar</button>
+			</div>
+		</EditForm>
+	</div>
+}
+
+@code {
+	private List<Client>? _clientes;
+	private List<Plan> _plans = new();
+
+	private Client form = new() { IsActive = true };
+	private int? _editingId = null;
+
+	private bool _isBusy = false;
+
+	private string _toastMessage = "";
+	private string _toastClass = "info";
+	private string _toastUiClass => _toastClass switch
+	{
+		"ok" => "ok",
+		"bad" => "bad",
+		_ => "warn"
+	};
+
+	private bool _modalOpen = false;
+
+	private string _search = "";
+	private string _estadoFiltro = "todos";
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadPlansAsync();
+		await LoadClientsAsync();
+	}
+
+	private async Task LoadPlansAsync()
+		=> _plans = await PlanService.GetAllAsync();
+
+	private bool? EstadoFiltroToBool()
+		=> _estadoFiltro switch
+		{
+			"activos" => true,
+			"inactivos" => false,
+			_ => null
+		};
+
+	private async Task LoadClientsAsync()
+		=> _clientes = await ClientService.GetAllAsync(_search, EstadoFiltroToBool());
+
+	private async Task SetEstado(string estado)
+	{
+		_estadoFiltro = estado;
+		await LoadClientsAsync();
+	}
+
+	private void Toast(string msg, string kind)
+	{
+		_toastMessage = msg;
+		_toastClass = kind;
+	}
+
+	private async Task OpenNew()
+	{
+		ResetForm();
+		_editingId = null;
+		_modalOpen = true;
+		await JS.InvokeVoidAsync("document.body.classList.add", "drawer-open");
+	}
+
+	private async Task OpenEdit(int id)
+	{
+		var existing = await ClientService.GetByIdAsync(id);
+		if (existing is null)
+		{
+			Toast("No se encontró el cliente.", "warn");
+			await LoadClientsAsync();
+			return;
+		}
+
+		_editingId = existing.Id;
+		form = new Client
+			{
+				FullName = existing.FullName,
+				Email = existing.Email,
+				IsActive = existing.IsActive,
+				PlanId = existing.PlanId
+			};
+
+		_modalOpen = true;
+		await JS.InvokeVoidAsync("document.body.classList.add", "drawer-open");
+	}
+
+	private async Task CloseModal()
+	{
+		_modalOpen = false;
+		await JS.InvokeVoidAsync("document.body.classList.remove", "drawer-open");
+	}
+
+	private async Task SaveAsync()
+	{
+		if (_isBusy) return;
+		_isBusy = true;
+
+		try
+		{
+			if (_editingId is null)
+			{
+				await ClientService.AddAsync(new Client
+					{
+						FullName = form.FullName.Trim(),
+						Email = form.Email.Trim(),
+						IsActive = form.IsActive,
+						PlanId = form.PlanId
+					});
+				Toast("Cliente agregado ✅", "ok");
+			}
+			else
+			{
+				var existing = await ClientService.GetByIdAsync(_editingId.Value);
+				if (existing is null)
+				{
+					Toast("No se encontró el cliente.", "warn");
+					await LoadClientsAsync();
+					ResetForm();
+					_modalOpen = false;
+					return;
+				}
+
+				existing.FullName = form.FullName.Trim();
+				existing.Email = form.Email.Trim();
+				existing.IsActive = form.IsActive;
+				existing.PlanId = form.PlanId;
+
+				await ClientService.UpdateAsync(existing);
+				Toast("Cliente actualizado ✅", "ok");
+			}
+
+			await LoadClientsAsync();
+			ResetForm();
+			await JS.InvokeVoidAsync("document.body.classList.remove", "drawer-open");
+			_modalOpen = false;
+		}
+		catch
+		{
+			Toast("Error al guardar el cliente.", "bad");
+		}
+		finally
+		{
+			_isBusy = false;
+		}
+	}
+
+	private async Task ToggleActiveAsync(int id)
+	{
+		if (_isBusy) return;
+		_isBusy = true;
+
+		try
+		{
+			var ok = await ClientService.ToggleActiveAsync(id);
+			Toast(ok ? "Estado actualizado ✅" : "No se encontró el cliente.", ok ? "ok" : "warn");
+			await LoadClientsAsync();
+		}
+		finally
+		{
+			_isBusy = false;
+		}
+	}
+
+	private async Task ConfirmDeleteAsync(int id, string name)
+	{
+		var ok = await JS.InvokeAsync<bool>("confirm", $"¿Eliminar el cliente '{name}'?");
+		if (!ok) return;
+
+		await DeleteAsync(id);
+	}
+
+	private async Task DeleteAsync(int id)
+	{
+		if (_isBusy) return;
+		_isBusy = true;
+
+		try
+		{
+			var success = await ClientService.DeleteAsync(id);
+			Toast(success ? "Cliente eliminado ✅" : "No se pudo eliminar.", success ? "ok" : "bad");
+
+			if (_editingId == id)
+			{
+				ResetForm();
+				_modalOpen = false;
+			}
+
+			await LoadClientsAsync();
+		}
+		finally
+		{
+			_isBusy = false;
+		}
+	}
+
+	private void ResetForm()
+	{
+		form = new Client { IsActive = true };
+	}
+}

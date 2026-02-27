@@ -1,0 +1,223 @@
+﻿@page "/plans"
+@rendermode InteractiveServer
+@using GymTracker.Models
+@using GymTracker.Services
+@inject PlanService PlanService
+
+<PageTitle>Planes</PageTitle>
+
+<h3>Planes</h3>
+
+<div class="card p-3 mb-3">
+    <h5 class="mb-3">@(_editingId is null ? "Nuevo plan" : "Editar plan")</h5>
+
+    <EditForm Model="form" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row g-2">
+            <div class="col-md-5">
+                <label class="form-label">Nombre</label>
+                <InputText class="form-control" @bind-Value="form.Name" placeholder="Mensual, Anual, etc." />
+                <ValidationMessage For="@(() => form.Name)" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Precio</label>
+                <InputNumber class="form-control" @bind-Value="form.Price" />
+                <ValidationMessage For="@(() => form.Price)" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Días</label>
+                <InputNumber class="form-control" @bind-Value="form.DurationDays" />
+                <ValidationMessage For="@(() => form.DurationDays)" />
+            </div>
+
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <button class="btn btn-primary w-100" type="submit" disabled="@_isBusy">
+                    @(_editingId is null ? "Agregar" : "Guardar")
+                </button>
+                <button class="btn btn-outline-secondary w-100" type="button" @onclick="ResetForm">Limpiar</button>
+            </div>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @_alertClass mt-3 mb-0">@_message</div>
+    }
+</div>
+
+@if (_plans is null)
+{
+    <p>Cargando...</p>
+}
+else if (_plans.Count == 0)
+{
+    <p>No hay planes todavía.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th class="text-end">Precio</th>
+                <th class="text-end">Días</th>
+                <th style="width: 180px;"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in _plans)
+            {
+                <tr>
+                    <td>@p.Name</td>
+                    <td class="text-end">@p.Price.ToString("C")</td>
+                    <td class="text-end">@p.DurationDays</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-primary me-2" @onclick="() => Edit(p)">Editar</button>
+                        <button class="btn btn-sm btn-outline-danger" disabled="@_isBusy"
+                                @onclick="() => ConfirmDeleteAsync(p.Id, p.Name)">
+                            Eliminar
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Plan>? _plans;
+    private Plan form = new() { DurationDays = 30 };
+    private int? _editingId = null;
+
+    private string _message = "";
+    private string _alertClass = "alert-info";
+    private bool _isBusy = false;
+
+    [Inject] IJSRuntime JS { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _plans = await PlanService.GetAllAsync();
+    }
+
+    private void SetMessage(string message, string alertClass)
+    {
+        _message = message;
+        _alertClass = alertClass;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+
+        try
+        {
+            if (_editingId is null)
+            {
+                await PlanService.AddAsync(new Plan
+                    {
+                        Name = form.Name.Trim(),
+                        Price = form.Price,
+                        DurationDays = form.DurationDays
+                    });
+
+                SetMessage("Plan agregado ✅", "alert-success");
+            }
+            else
+            {
+                var existing = await PlanService.GetByIdAsync(_editingId.Value);
+
+                if (existing is null)
+                {
+                    SetMessage("No se encontró el plan.", "alert-warning");
+                    await LoadAsync();
+                    ResetForm();
+                    return;
+                }
+
+                existing.Name = form.Name.Trim();
+                existing.Price = form.Price;
+                existing.DurationDays = form.DurationDays;
+
+                await PlanService.UpdateAsync(existing);
+                SetMessage("Plan actualizado ✅", "alert-success");
+            }
+
+            await LoadAsync();
+            ResetForm();
+        }
+        catch
+        {
+            SetMessage("Ocurrió un error guardando el plan.", "alert-danger");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void Edit(Plan p)
+    {
+        _editingId = p.Id;
+        form = new Plan
+            {
+                Name = p.Name,
+                Price = p.Price,
+                DurationDays = p.DurationDays
+            };
+        _message = "";
+        _alertClass = "alert-info";
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+
+        try
+        {
+            var success = await PlanService.DeleteAsync(id);
+
+            if (success)
+            {
+                if (_editingId == id) ResetForm();
+
+                SetMessage("Plan eliminado ✅", "alert-success");
+            }
+            else
+            {
+                SetMessage("No se pudo eliminar (puede estar asignado a un cliente).", "alert-danger");
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync(int id, string name)
+    {
+        var ok = await JS.InvokeAsync<bool>("confirm", $"¿Eliminar el plan '{name}'?");
+        if (!ok) return;
+
+        await DeleteAsync(id);
+    }
+
+    private void ResetForm()
+    {
+        _editingId = null;
+        form = new Plan { DurationDays = 30 };
+    }
+}

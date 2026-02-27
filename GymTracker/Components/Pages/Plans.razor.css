@@ -1,0 +1,184 @@
+﻿/* Plans.razor.css - look similar a Clients (sin tocar tu markup bootstrap) */
+
+:root {
+    --accent: #7c5cff;
+    --accent2: #22c55e;
+    --shadow: 0 18px 60px rgba(2,6,23,.12);
+}
+
+/* Título */
+h3 {
+    font-weight: 900;
+    letter-spacing: -0.6px;
+    margin: 18px 0 12px;
+}
+
+/* Card del formulario */
+.card.p-3.mb-3 {
+    border: 0 !important;
+    border-radius: 22px !important;
+    background: radial-gradient(900px 240px at 20% 0%, rgba(124,92,255,.22), transparent 60%), radial-gradient(900px 240px at 80% 0%, rgba(34,197,94,.16), transparent 60%), rgba(255,255,255,.92) !important;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+}
+
+    .card.p-3.mb-3::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 5px;
+        background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+/* Labels */
+.form-label {
+    font-weight: 900;
+    color: rgba(15,23,42,.70);
+    margin-bottom: 6px;
+}
+
+/* Inputs */
+.form-control, .form-select, input[type="number"] {
+    border-radius: 14px !important;
+    border: 1px solid rgba(15,23,42,.14) !important;
+    background: rgba(255,255,255,.96) !important;
+    padding: 11px 12px !important;
+    font-weight: 650;
+    box-shadow: 0 1px 0 rgba(255,255,255,.75) inset, 0 12px 24px rgba(2,6,23,.06);
+}
+
+    .form-control:focus, .form-select:focus {
+        border-color: rgba(111,76,255,.55) !important;
+        box-shadow: 0 0 0 6px rgba(111,76,255,.18) !important;
+        outline: none !important;
+    }
+
+/* Botones estilo pill */
+.btn {
+    border-radius: 999px !important;
+    font-weight: 900 !important;
+    padding: 10px 14px !important;
+}
+
+.btn-primary {
+    border: 1px solid rgba(124,92,255,.35) !important;
+    background: rgba(124,92,255,.14) !important;
+    color: rgba(124,92,255,1) !important;
+}
+
+.btn-outline-secondary {
+    border: 1px solid rgba(15,23,42,.18) !important;
+    background: rgba(255,255,255,.86) !important;
+}
+
+/* Alerts */
+.alert {
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 30px rgba(2,6,23,.08);
+}
+
+/* Tabla -> tarjetas */
+.table {
+    --bs-table-bg: transparent;
+    border-collapse: separate !important;
+    border-spacing: 0 12px !important;
+    margin-top: 12px;
+}
+
+    .table thead th {
+        border: 0 !important;
+        color: rgba(15,23,42,.70);
+        font-weight: 900;
+        padding: 10px 14px;
+    }
+
+    .table tbody tr {
+        background: rgba(255,255,255,.92) !important;
+        box-shadow: var(--shadow);
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
+    .table tbody td {
+        border: 0 !important;
+        padding: 16px 14px;
+        vertical-align: middle;
+        font-weight: 650;
+    }
+
+    .table tbody tr td:first-child {
+        border-top-left-radius: 20px;
+        border-bottom-left-radius: 20px;
+        font-weight: 900;
+    }
+
+    .table tbody tr td:last-child {
+        border-top-right-radius: 20px;
+        border-bottom-right-radius: 20px;
+    }
+
+    /* Botones en tabla */
+    .table .btn-sm {
+        border-radius: 999px !important;
+        font-weight: 900 !important;
+        padding: 8px 12px !important;
+    }
+
+.btn-outline-primary {
+    border: 1px solid rgba(124,92,255,.35) !important;
+    background: rgba(124,92,255,.10) !important;
+    color: rgba(124,92,255,1) !important;
+}
+
+.btn-outline-danger {
+    border: 1px solid rgba(255,77,109,.35) !important;
+    background: rgba(255,77,109,.08) !important;
+    color: rgba(255,77,109,1) !important;
+}
+
+/* Mobile: tabla compacta */
+@media (max-width: 768px) {
+    .table thead {
+        display: none;
+    }
+
+    .table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 6px;
+        padding: 10px 12px;
+    }
+
+    .table tbody td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 6px;
+    }
+
+        .table tbody td:nth-child(1)::before {
+            content: "Nombre";
+            font-weight: 900;
+            color: rgba(15,23,42,.55);
+        }
+
+        .table tbody td:nth-child(2)::before {
+            content: "Precio";
+            font-weight: 900;
+            color: rgba(15,23,42,.55);
+        }
+
+        .table tbody td:nth-child(3)::before {
+            content: "Días";
+            font-weight: 900;
+            color: rgba(15,23,42,.55);
+        }
+
+        .table tbody td:nth-child(4) {
+            justify-content: flex-end;
+            gap: 10px;
+            padding-top: 10px;
+        }
+}

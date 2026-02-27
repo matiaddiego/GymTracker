@@ -1,6 +1,7 @@
 using GymTracker.Components;
 using GymTracker.Data;
 using Microsoft.EntityFrameworkCore;
+using GymTracker.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +11,8 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<PlanService>();
+builder.Services.AddScoped<ClientService>();
 
 var app = builder.Build();
 
